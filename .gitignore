@@ -1,0 +1,25 @@
+.venv/
+.speaker-venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+
+# Personal data, secrets and generated artifacts
+.env
+.env.*
+!.env.example
+*.sqlite3*
+*.db
+*.log
+*.bin
+*.wav
+*.mp3
+*.m4a
+*.mp4
+.DS_Store
+models/
+audio/
+work/
+releases/
+dist/
+node_modules/
