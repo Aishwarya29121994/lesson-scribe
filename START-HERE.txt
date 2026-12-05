@@ -1,0 +1,25 @@
+LESSON SCRIBE — PERSONAL MAC EDITION 2.2.1
+
+UPGRADING?
+1. Stop the old app using Stop Background.command (or Control-C if running in Terminal).
+2. Extract this folder into a permanent location under your home Applications folder.
+3. In Terminal, type cd followed by a space, drag this extracted folder onto Terminal, and press Return.
+4. Run: bash setup.command
+
+After setup, open Lesson Scribe.app from your home Applications folder,
+or bookmark http://127.0.0.1:8765 . Terminal no longer needs to stay open.
+
+YOUR EXISTING TRANSCRIPTS ARE PRESERVED in Application Support.
+The upgrade creates a backup before updating the database.
+Old transcripts gain visible start timestamps; new completion measurements,
+audio playback, and end timestamps require a fresh transcription.
+
+OPTIONAL AUTOMATIC SPEAKERS
+Read README.md, then run Setup Speakers.command.
+It needs a free Hugging Face account and access to the model.
+Manual speaker labeling works without extra setup.
+
+Audio stays for seven days; transcripts remain saved.
+Your Mac must remain awake to process lessons.
+
+See README.md for full instructions, controls, and limitations.
