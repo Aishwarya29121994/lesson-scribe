@@ -8,7 +8,7 @@ if ! command -v brew >/dev/null; then
 fi
 brew install python@3.12 ffmpeg deno whisper-cpp
 "$(brew --prefix python@3.12)/bin/python3.12" -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip install -r requirements.lock
 .venv/bin/python download_model.py "${1:-small}"
 chmod +x ./*.command
 .venv/bin/python install_shortcut.py
