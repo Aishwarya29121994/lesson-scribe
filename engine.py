@@ -363,12 +363,14 @@ class Runner:
                 saved=json.loads(manifest.read_text())
                 if abs(await self.probe(wav)-saved['decoded_duration'])<.1:
                     await self.retain_wav(job,wav)
-                    store.update(job['id'],audio_duration=saved['decoded_duration'],audio_expires=time.time()+7*86400)
+                    store.update(job['id'],audio_duration=saved['decoded_duration'],audio_expires=time.time()+7*86400,audio_reuse='prepared_audio')
                     return saved
             except (StopWork, asyncio.CancelledError):
                 raise
             except (ValueError, KeyError, TypeError, RuntimeError):
                 pass  # Redownload if an interrupted write left an invalid checkpoint.
+        had_saved_parts=bool(store.chunks(job['id']))
+        store.update(job['id'],audio_reuse='source_check',resume_note='Saved parts could not be reused because the prepared audio checkpoint was missing or invalid.' if had_saved_parts else '')
         # No valid source means saved chunks cannot be safely reused.
         with store.db() as c: c.execute('DELETE FROM chunks WHERE job=?',(job['id'],))
         store.update(job['id'],processed_seconds=0)
@@ -402,6 +404,7 @@ class Runner:
                   '--write-info-json','--newline','--progress','--progress-template','download:LS_PROGRESS:%(progress._percent_str)s',
                   '--socket-timeout','30','--retries','10','--fragment-retries','10','--retry-sleep','linear=1::2','-f','bestaudio','-o',work/'source.%(ext)s',
                   f'https://www.youtube.com/watch?v={job["video"]}'],progress=onprogress)
+        store.update(job['id'],audio_reuse='cached_source' if cached_ok else 'downloaded_source')
         self.check_stop()
         sources=[p for p in work.glob('source.*') if p.suffix not in ('.json','.part','.ytdl')]
         if not sources: raise RuntimeError('No audio downloaded. The video may be live, unavailable, or blocked by YouTube.')
@@ -512,6 +515,7 @@ class Runner:
             if job.get('job_kind')=='section':
                 await self.run_section(job,work,model);return
             flags=await self.speech_flags(job)
+            store.update(job['id'],resume_note='',audio_reuse='checking')
             metadata=await self.prepare(job,work)
             self.checkpoint()
             self.start_prefetch(job['id'])
@@ -519,6 +523,13 @@ class Runner:
             meter=SpeechProgress(job['id'],duration)
             total=math.ceil(duration/CHUNK_SECONDS)
             completed={c['number']:c for c in store.chunks(job['id'])}
+            first_missing=next((n for n in range(total) if n not in completed),total)
+            resume_from=min(duration,first_missing*CHUNK_SECONDS)
+            prior=store.get(job['id'])
+            interrupted=bool((job.get('elapsed_seconds') or 0)>0 or job.get('attempt') or completed)
+            note=(f'Resuming from {store.timestamp(resume_from)} · reusing {len(completed)} saved parts. Only the unfinished part repeats.' if completed else f'Restarting unfinished part from 00:00:00. No full part was saved yet; parts are saved every {store.timestamp(CHUNK_SECONDS)} of audio.' if interrupted else 'Starting transcription. Completed parts are saved automatically.')
+            if prior.get('resume_note','').startswith('Saved parts could not'):note=prior['resume_note']+' '+note
+            store.update(job['id'],resume_from_seconds=resume_from,reused_parts=len(completed),resume_note=note,live_processed_seconds=resume_from,progress=min(99,100*resume_from/duration),eta_seconds=None,eta_updated_at=None,last_progress_at=None)
             for number in range(total):
                 self.check_stop()
                 start=number*CHUNK_SECONDS; end=min(duration,start+CHUNK_SECONDS)
@@ -573,6 +584,10 @@ class Runner:
             store.update(job['id'],recovery_count=count,status='queued' if count<=2 else 'failed',error=str(e),detail=f'Automatic recovery {count}/2: retrying saved parts.' if count<=2 else 'Repeated stall. Saved parts are safe; review diagnostics before retrying.')
         except StopWork as e:
             status=str(e)
+            saved=store.chunks(job['id'])
+            saved_end=max((c['end'] for c in saved),default=0)
+            if status=='paused':
+                store.update(job['id'],resume_note=f'Paused · {len(saved)} parts saved through {store.timestamp(saved_end)}. The unfinished part will repeat when resumed.',progress=min(99,100*saved_end/(store.get(job['id'])['audio_duration'] or 1)),eta_seconds=None)
             store.update(job['id'],status=status,detail='Paused; completed parts are saved.' if status=='paused' else 'Waiting for the queue to resume.' if status=='queued' else 'Cancelled; completed parts are saved for seven days.')
         except asyncio.CancelledError:
             store.update(job['id'],status='queued',detail='App stopped; resuming automatically from saved chunks.')

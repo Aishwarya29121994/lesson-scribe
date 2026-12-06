@@ -24,6 +24,7 @@ function renderJobs(){
   if(active.includes(j.status)&&j.status!=='queued'){const p=document.createElement('progress');p.max=100;if(j.status!=='speakers')p.value=Math.min(99,j.progress||0);p.setAttribute('aria-label',j.detail||j.status);card.append(p);}
   const metrics=el('div','','progress-metrics');
   if(active.includes(j.status)&&j.status!=='queued'){metrics.append(el('span','Stage: '+statusNames[j.status]));if(j.last_progress_at)metrics.append(el('span','Last measured progress: '+new Date(j.last_progress_at*1000).toLocaleTimeString()));if(j.status==='verifying')metrics.append(el('span','Transcription finished; the transcript is not ready until saving completes.'));}
+  if(j.resume_note&&['queued','paused','transcribing'].includes(j.status))metrics.append(el('span',j.resume_note,'hint'));
   if(j.elapsed_seconds>0)metrics.append(el('span','Active time: '+stamp(j.elapsed_seconds)));
   if(j.status==='transcribing'){
    metrics.append(el('span',`Transcribing: ${Math.min(99.9,j.progress||0).toFixed(1)}%`));
