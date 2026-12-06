@@ -1,0 +1,18 @@
+# Changelog
+
+## Unreleased
+
+- Correct current-user documentation and remove obsolete collection instructions.
+- Use the tested runtime dependency lock during fresh setup.
+- Add security, recovery, third-party and standards documentation.
+- Add pull-request checklist and CI timeout/concurrency controls.
+
+## 2.5.0 — release candidate
+
+- Bounded processing stall recovery and stage/last-progress feedback.
+- Measured update upload progress and slow-step guidance.
+- Local media uploads and non-destructive finished-transcript recovery.
+
+## Earlier development
+
+2.4.2 removed collection controls; 2.4.1 repaired interface issues; 2.4.0 added library/review workflows and preserved incoming Turbo-model improvements. These versions were iterative personal builds, not independently certified stable releases.
