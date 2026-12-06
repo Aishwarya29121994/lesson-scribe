@@ -15,6 +15,8 @@ DATA = Path(os.environ.get('TRANSCRIBER_DATA', Path.home() / 'Library/Applicatio
 ACTIVE = ('downloading', 'normalizing', 'transcribing', 'speakers', 'verifying')
 FINAL = ('completed', 'needs_review')
 SCHEMA = {
+    'resume_from_seconds': 'REAL DEFAULT 0', 'reused_parts': 'INTEGER DEFAULT 0',
+    'resume_note': "TEXT DEFAULT ''", 'audio_reuse': "TEXT DEFAULT 'unknown'",
     'source_kind': "TEXT DEFAULT 'youtube'", 'recovery_count': 'INTEGER DEFAULT 0', 'last_progress_at': 'REAL',
     'job_kind': "TEXT DEFAULT 'lesson'", 'parent_job': 'TEXT', 'section_spec': 'TEXT',
     'glossary_snapshot': "TEXT DEFAULT ''", 'quality_notice': "TEXT DEFAULT ''", 'attempt': 'INTEGER DEFAULT 0',

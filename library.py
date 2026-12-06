@@ -220,7 +220,7 @@ def safe_diagnostics(health,update):
     # Allowlist only. No raw errors, titles, transcript text, paths, URLs, or headers.
     return {'version':health['version'],'dependencies':health['dependencies'],'models':health['models'],'free_gb':health['free_gb'],
       'maintenance':health['maintenance'],'update_phase':update.get('phase'),'queue_paused':health['queue_paused'],
-      'jobs':[{'id':j['id'],'status':j['status'],'stage_started_at':j['stage_started_at'],'heartbeat_at':j['heartbeat_at'],'progress':j['progress'],'processed_seconds':j['processed_seconds'],'preparation_seconds':j['preparation_seconds'],'eta_updated_at':j['eta_updated_at'],'help':failure_help(j) if j['error'] else None} for j in store.rows()]}
+      'jobs':[{'id':j['id'],'status':j['status'],'stage_started_at':j['stage_started_at'],'heartbeat_at':j['heartbeat_at'],'progress':j['progress'],'processed_seconds':j['processed_seconds'],'saved_parts':len(store.chunks(j['id'])),'resume_from_seconds':j['resume_from_seconds'],'reused_parts':j['reused_parts'],'audio_reuse':j['audio_reuse'],'recovery_count':j['recovery_count'],'last_progress_at':j['last_progress_at'],'preparation_seconds':j['preparation_seconds'],'eta_updated_at':j['eta_updated_at'],'help':failure_help(j) if j['error'] else None} for j in store.rows()]}
 
 SIGNALS={'hls_aes128_encryption','hls_sample_encryption','hls_nonidentity_key_format','dash_content_protection','dash_encryption_metadata'}
 def compatibility(raw):

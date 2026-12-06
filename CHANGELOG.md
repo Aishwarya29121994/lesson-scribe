@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.5.1 — release candidate
+
+- Show saved checkpoint and unfinished-part repetition on pause/resume.
+- Initialize resumed progress from the first unsaved part and clear stale ETA.
+- Record reused-part count, resume position, audio reuse and saved-part count in safe diagnostics.
+- Regression tests exercise pauses before and after the first checkpoint.
+
 ## Unreleased
 
 - Correct current-user documentation and remove obsolete collection instructions.
