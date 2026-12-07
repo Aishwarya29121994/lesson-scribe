@@ -27,7 +27,7 @@ import update_api
 from languages import LANGUAGES
 
 ROOT=Path(__file__).parent
-VERSION='2.6.0'
+VERSION='2.7.0'
 runner=engine.Runner()
 preview_lock=asyncio.Lock()
 model_download={'active':False,'model':None,'progress':0.0,'detail':'','error':''}
@@ -178,6 +178,32 @@ def jobs(q: str = ''):
         item['report']=json.loads(j['report']) if j['report'] else None
         output.append(item)
     return output
+
+@app.get('/api/library')
+def library_page(folder:str='',q:str='',status:str='',page:int=1):
+    if page<1:raise HTTPException(400,'Page must be positive.')
+    if status not in ('','ready','active','attention'):raise HTTPException(400,'Invalid status filter.')
+    groups=library.playlists()
+    memberships={}
+    for g in groups:
+        for n,j in enumerate(g['lessons']):memberships.setdefault(j['id'],[]).append((g['id'],g['title'],n))
+    all_jobs=jobs(q)
+    rows=[j for j in all_jobs if (not folder or j['collection']==folder)
+          and (not q or q.casefold() in j['title'].casefold() or j['search_match'])
+          and (not status or (status=='ready' and j['has_transcript']) or (status=='active' and j['status'] in (*store.ACTIVE,'queued')) or (status=='attention' and j['status'] in ('failed','needs_review','paused','interrupted')))]
+    group_order={g['id']:i for i,g in enumerate(groups)}
+    def order(j):
+        m=memberships.get(j['id'],[])
+        return (group_order[m[0][0]],m[0][2],j['id']) if m else (len(groups),-j['created'],j['id'])
+    rows.sort(key=order)
+    total=len(rows);pages=max(1,(total+9)//10);page=min(page,pages);start=(page-1)*10
+    output=[]
+    for j in rows[start:start+10]:
+        m=memberships.get(j['id'],[])
+        output.append({**j,'playlist_memberships':[{'id':x[0],'title':x[1]} for x in m],'primary_playlist':m[0][0] if m else None})
+    before={memberships[j['id']][0][0] for j in rows[:start] if memberships.get(j['id'])}
+    return {'items':output,'total':total,'page':page,'pages':pages,'page_size':10,'continued':list(before),'playlists':groups,
+            'processing':sum(j['status'] in (*store.ACTIVE,'queued') for j in all_jobs)}
 
 @app.post('/api/jobs')
 def enqueue(body: Selection):
