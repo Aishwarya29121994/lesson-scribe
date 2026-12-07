@@ -7,11 +7,18 @@ const finished=['completed','needs_review'];
 const statusNames={queued:'Queued',downloading:'Downloading',normalizing:'Preparing audio',transcribing:'Transcribing',speakers:'Separating speakers',verifying:'Checking coverage',completed:'Ready',needs_review:'Ready · review notices',failed:'Needs attention',paused:'Paused',interrupted:'Interrupted',cancelled:'Cancelled'};
 function el(tag,text='',cls=''){const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;}
 function stamp(seconds){if(seconds==null)return 'Unknown';const n=Math.floor(seconds);return [Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(x=>String(x).padStart(2,'0')).join(':');}
-function notice(text,error=false){$('notice').hidden=false;$('notice').textContent=text;$('notice').className=error?'error':'';}
-async function api(path,body,method='POST'){const r=await fetch(path,body===undefined?{}:{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok){let msg;try{msg=(await r.json()).detail;}catch{msg=r.statusText;}throw Error(typeof msg==='string'?msg:JSON.stringify(msg));}return r.json();}
+let noticeTimer,libraryMutationVersion=0;
+function notice(text,error=false){
+ clearTimeout(noticeTimer);const box=$('notice');box.hidden=false;box.className=error?'error':'';
+ const message=el('span',text),dismiss=el('button','×','notice-dismiss');dismiss.type='button';dismiss.setAttribute('aria-label','Dismiss notification');
+ const close=()=>{clearTimeout(noticeTimer);box.hidden=true;};dismiss.onclick=close;box.replaceChildren(message,dismiss);
+ box.onmouseenter=()=>clearTimeout(noticeTimer);box.onfocusin=()=>clearTimeout(noticeTimer);
+ const schedule=()=>{if(!error)noticeTimer=setTimeout(close,5000);};box.onmouseleave=schedule;box.onfocusout=schedule;schedule();
+}
+async function api(path,body,method='POST'){const r=await fetch(path,body===undefined?{}:{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok){let msg;try{msg=(await r.json()).detail;}catch{msg=r.statusText;}throw Error(typeof msg==='string'?msg:JSON.stringify(msg));}const data=await r.json();if(body!==undefined&&method!=='GET')libraryMutationVersion++;return data;}
 function action(label,fn,cls='secondary'){const b=el('button',label,cls);b.addEventListener('click',async()=>{b.disabled=true;try{await fn();}catch(e){if($('reader').open){$('reader-notice').textContent=e.message;$('reader-notice').className='error';}else notice(e.message,true);}finally{b.disabled=false;}});return b;}
-function renderJobs(){if(window.renderLibrary)window.renderLibrary();}
-async function refresh(){try{const query=$('search').value.trim();state.jobs=await api('/api/jobs'+(query?'?q='+encodeURIComponent(query):''));const ids=new Set(state.jobs.map(j=>j.id));selectedJobs=new Set([...selectedJobs].filter(id=>ids.has(id)));$('selection-count').textContent=selectedJobs.size+' selected';renderJobs();}catch(e){notice('Cannot reach Lesson Scribe. Open the app from Applications to restart it.',true);}}
+function renderJobs(){return window.renderLibrary?.();}
+async function refresh(){try{const query=$('search').value.trim();state.jobs=await api('/api/jobs'+(query?'?q='+encodeURIComponent(query):''));const ids=new Set(state.jobs.map(j=>j.id));selectedJobs=new Set([...selectedJobs].filter(id=>ids.has(id)));$('selection-count').textContent=selectedJobs.size+' selected';await renderJobs();}catch(e){notice('Cannot reach Lesson Scribe. Open the app from Applications to restart it.',true);}}
 const modelMeta={
  'large-v3-turbo-q5_0':{label:'Turbo · large-v3-turbo-q5_0',short:'large-v3-turbo-q5_0 (574 MB)'},
  'large-v3-turbo':{label:'Full precision turbo · large-v3-turbo (1.6 GB)',short:'large-v3-turbo (1.6 GB)'},
