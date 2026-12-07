@@ -1,18 +1,15 @@
 'use strict';
 let libraryPolling=false,sectionPoll=0;
 function feedback(id,error){$(id).textContent=error.message||String(error);}
-$('select-visible').onclick=()=>{document.querySelectorAll('#jobs .lesson').forEach(n=>selectedJobs.add(n.dataset.job));$('selection-count').textContent=selectedJobs.size+' selected';renderJobs();};
+$('select-visible').onclick=()=>{document.querySelectorAll('#jobs .lesson').forEach(n=>{if(n.getClientRects().length)selectedJobs.add(n.dataset.job);});$('selection-count').textContent=selectedJobs.size+' selected';renderJobs();};
 $('clear-selected').onclick=()=>{selectedJobs.clear();$('selection-count').textContent='0 selected';renderJobs();};
 function renderPlaylists(playlists){
- const target=$('playlist-list');const expanded=new Set([...target.querySelectorAll('details[open]')].map(d=>d.dataset.playlist));target.replaceChildren();if(!playlists.length)target.append(el('p','New playlist imports appear here. All saved lessons remain in your library.','hint'));
- const selected=$('notes-scope').value;$('notes-scope').replaceChildren(new Option('Selected lessons','selected'),new Option('All finished lessons','all'),...playlists.map(p=>new Option('Playlist: '+p.title,'playlist:'+p.id)));$('notes-scope').value=selected||'selected';
- for(const p of playlists){const card=el('article','','lesson');card.append(el('h3',p.title),el('p',`${p.finished} of ${p.total} selected lessons ready · ${p.counts.failed} failed · ${p.counts.queued} queued · ${p.counts.paused+p.counts.interrupted} paused/interrupted · ${Object.keys(p.counts).filter(k=>['downloading','normalizing','transcribing','speakers','verifying'].includes(k)).reduce((n,k)=>n+p.counts[k],0)} processing`));
- const progress=document.createElement('progress');progress.max=Math.max(1,p.total);progress.value=p.finished;progress.setAttribute('aria-label','Playlist completed lessons');card.append(progress);
- card.append(action('Retry failed',async()=>{const r=await api(`/api/playlists/${p.id}/retry-failed`,{});notice(r.retried+' failed lessons queued.');await refresh();await refreshLibrary();}));
- const details=document.createElement('details');details.dataset.playlist=p.id;details.open=expanded.has(p.id);details.append(el('summary','Lessons and skipped entries'));
- for(const j of p.lessons){const row=el('div','','playlist-row');row.append(el('span',j.title+' · '+(statusNames[j.status]||j.status)));if(['failed','paused','interrupted','cancelled'].includes(j.status))row.append(action(j.status==='failed'?'Retry':'Resume',async()=>{await api(`/api/jobs/${j.id}/retry`,{});await refresh();}));if(active.includes(j.status))row.append(action('Pause',async()=>{await api(`/api/jobs/${j.id}/pause`,{});await refresh();}));if(finished.includes(j.status))row.append(action('Read',()=>openReader(state.jobs.find(x=>x.id===j.id))));details.append(row);}
- for(const skipped of p.skipped)details.append(el('p',(skipped.title||'Unavailable entry')+' · skipped: '+(skipped.reason||'Unavailable'),'hint'));card.append(details);target.append(card);
- }
+ state.playlists=playlists;
+ const selected=$('notes-scope').value;
+ if(document.activeElement!==$('notes-scope')){
+ $('notes-scope').replaceChildren(new Option('Selected lessons','selected'),new Option('All finished lessons','all'),...playlists.map(p=>new Option('Playlist: '+p.title,'playlist:'+p.id)));
+ $('notes-scope').value=[...$('notes-scope').options].some(o=>o.value===selected)?selected:'selected';}
+ window.renderLibrary?.();window.updateExportCount?.();
 }
 async function notesRequest(zipped){
  const scope=$('notes-scope').value;const body={fmt:$('notes-format').value,timestamps:$('notes-timestamps').checked,speakers:$('notes-speakers').checked,zipped};
@@ -38,7 +35,7 @@ $('request-section').onclick=async()=>{try{if(state.editing)throw Error('Save or
 async function refreshSections(){
  if(!state.reader)return;const jid=state.reader.id;const request=++sectionPoll;
  try{const data=await api(`/api/jobs/${jid}/sections`);if(!state.reader||!$('reader').open||state.reader.id!==jid||request!==sectionPoll)return;
- const target=$('section-proposals');target.replaceChildren();
+ const target=$('section-proposals');if(target.contains(document.activeElement))return;target.replaceChildren();
  for(const proposal of data.proposals){const card=el('article','','section-proposal');card.append(el('h4',`${stamp(proposal.spec.start)}–${stamp(proposal.spec.end)} · ${statusNames[proposal.status]||proposal.status}`));
  if(proposal.error)card.append(el('p',proposal.error,'error'));if(proposal.quality_notice)card.append(el('p',proposal.quality_notice,'hint'));
  const columns=el('div','','proposal-columns');for(const [title,segments] of [['Original',proposal.spec.original],['Proposal',proposal.segments]]){const col=el('div');col.append(el('strong',title),el('p',segments.map(s=>s.text).join('\n')));columns.append(col);}card.append(columns);
@@ -53,7 +50,7 @@ async function refreshSections(){
 async function refreshLibrary(){
  if(libraryPolling)return;libraryPolling=true;
  try{const [playlists,activity,diagnostics]=await Promise.all([api('/api/playlists'),api('/api/activity'),api('/api/troubleshooting')]);renderPlaylists(playlists);
- if(document.activeElement!==$('notifications-enabled'))$('notifications-enabled').checked=activity.enabled;
+ if(!window.settingsDirty&&document.activeElement!==$('notifications-enabled'))$('notifications-enabled').checked=activity.enabled;
  $('activity-list').replaceChildren(...activity.events.map(e=>el('p',new Date(e.created*1000).toLocaleString()+' · '+e.message+' · '+e.delivery)));
  if(!activity.events.length)$('activity-list').append(el('p','Completion and failure events appear here.','hint'));
  $('troubleshooting-jobs').replaceChildren(...diagnostics.jobs.filter(j=>active.includes(j.status)||j.status==='failed').map(j=>{const card=el('div','','playlist-row');const lesson=state.jobs.find(x=>x.id===j.id);card.append(el('span',(lesson?.title||'Section task')+' · '+(statusNames[j.status]||j.status)+(j.help?' · '+j.help:'')));if(j.heartbeat_at)card.append(el('span','Worker update '+new Date(j.heartbeat_at*1000).toLocaleTimeString(),'hint'));if(j.status==='failed')card.append(action('Retry',async()=>{await api(`/api/jobs/${j.id}/retry`,{});await refresh();}));else card.append(action('Pause',async()=>{await api(`/api/jobs/${j.id}/pause`,{});await refresh();}));return card;}));

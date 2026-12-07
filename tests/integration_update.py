@@ -12,10 +12,10 @@ store.enqueue([{'video':'abcdefghijk','title':'Preserved lesson','duration':20}]
 archive=root/'base.zip';build_release.build(archive,'Update support')
 m=u.validate(archive,'2.2.1');old=u.extract(archive,m)
 (old/'.venv').symlink_to(sys.prefix,target_is_directory=True)
-u.switch('2.5.1');u.change(phase='idle')
+u.switch('2.6.0');u.change(phase='idle')
 with zipfile.ZipFile(archive) as z:files={n:z.read(n) for n in z.namelist()}
-m=json.loads(files['release.json']);m['version']='2.5.2';m['notes']='Integration test only'
-files['app.py']=files['app.py'].replace(b"VERSION='2.5.1'",b"VERSION='2.5.2'");m['files']['app.py']=hashlib.sha256(files['app.py']).hexdigest();files['release.json']=json.dumps(m).encode()
+m=json.loads(files['release.json']);m['version']='2.6.1';m['notes']='Integration test only'
+files['app.py']=files['app.py'].replace(b"VERSION='2.6.0'",b"VERSION='2.6.1'");m['files']['app.py']=hashlib.sha256(files['app.py']).hexdigest();files['release.json']=json.dumps(m).encode()
 with zipfile.ZipFile(root/'next.zip','w',zipfile.ZIP_DEFLATED) as z:
  for n,b in files.items():z.writestr(n,b)
 process=None
@@ -28,7 +28,7 @@ def stop():
  if process and process.poll() is None:
   os.killpg(process.pid,signal.SIGTERM);process.wait(timeout=20)
 u.start_app=start;u.stop_app=stop
-start();u.health('2.5.1');print('READY',flush=True)
+start();u.health('2.6.0');print('READY',flush=True)
 try:
  deadline=time.time()+180
  while time.time()<deadline:
