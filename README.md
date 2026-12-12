@@ -53,9 +53,11 @@ Older installations may need the one-time update-support migration. See [UPDATES
 
 ## Data, backup and recovery
 
-Data is stored in `~/Library/Application Support/Playlist Transcriber/`, separately from the application code. Transcripts remain until deleted. Working and playback audio are generally retained for seven days; keep your own original uploads.
+Data is stored in `~/Library/Application Support/Playlist Transcriber/`, separately from the application code. Transcripts remain until permanently deleted from Trash. Working and playback audio are generally retained for seven days; keep your own original uploads.
 
-Download a library backup from **Settings → Backups & recovery**. **Recover transcripts from a backup** previews a SQLite backup (up to 64 MB) and adds missing finished transcripts without replacing existing IDs. Restored transcripts go to Unfiled. It does not restore audio, models, settings, folders, playlists, unfinished jobs or section-proposal history. See [recovery guidance](docs/RECOVERY.md).
+Use **Settings → Library backup & storage** for a versioned backup of finished transcripts, edits, folders, playlists/custom names, Trash state and bookmarks/notes. Inspect before restoring; existing lesson IDs and edits stay unchanged. New lessons recover their organization. Audio, models, settings and unfinished jobs are excluded. Legacy SQLite transcript recovery remains separately available in Settings. See [recovery guidance](docs/RECOVERY.md).
+
+**Trash** keeps deleted lessons until manually emptied. Undo or Restore preserves notes; unfinished lessons stay paused. Audio may expire independently. Use **Review → Bookmarks & personal notes** to manage annotations, or **Bookmark** beside a passage. Notes do not change transcript text and can be exported as Markdown/plain text.
 
 ## Limitations
 
@@ -79,6 +81,6 @@ No project license has been selected yet. Public visibility does not grant an op
 
 Lesson Scribe uses FastAPI, Starlette, SQLite, yt-dlp, ffmpeg, whisper.cpp and optional pyannote tooling. These tools and downloaded models have their own licenses and access conditions. See [third-party notes](docs/THIRD-PARTY.md).
 
-## Redesigned workspace (2.7.0 candidate)
+## Redesigned workspace (2.10.0 candidate)
 
 Start in Library. Use Add lessons for a video, playlist or local file. Settings contains updates, backups and model setup; Help & About contains offline usage guides and license status. See [the redesign guide](docs/REDESIGN.md) for behavior and Mac acceptance checks.

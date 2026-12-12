@@ -15,6 +15,7 @@ DATA = Path(os.environ.get('TRANSCRIBER_DATA', Path.home() / 'Library/Applicatio
 ACTIVE = ('downloading', 'normalizing', 'transcribing', 'speakers', 'verifying')
 FINAL = ('completed', 'needs_review')
 SCHEMA = {
+    'deleted_at': 'REAL',
     'resume_from_seconds': 'REAL DEFAULT 0', 'reused_parts': 'INTEGER DEFAULT 0',
     'resume_note': "TEXT DEFAULT ''", 'audio_reuse': "TEXT DEFAULT 'unknown'",
     'source_kind': "TEXT DEFAULT 'youtube'", 'recovery_count': 'INTEGER DEFAULT 0', 'last_progress_at': 'REAL',
@@ -102,15 +103,15 @@ def initialize(cleanup_audio=True, resume_active=False):
     shutil.rmtree(DATA / 'temporary', ignore_errors=True)  # v1 scratch only
     if cleanup_audio: cleanup()
 
-def rows(collection=None):
+def rows(collection=None,include_trash=False):
     with db() as c:
-        if collection is None: return [dict(r) for r in c.execute('SELECT * FROM jobs ORDER BY created, rowid')]
-        return [dict(r) for r in c.execute('SELECT * FROM jobs WHERE collection=? ORDER BY created, rowid', (collection,))]
+        if collection is None: return [dict(r) for r in c.execute('SELECT * FROM jobs'+('' if include_trash else ' WHERE deleted_at IS NULL')+' ORDER BY created, rowid')]
+        return [dict(r) for r in c.execute('SELECT * FROM jobs WHERE collection=?'+('' if include_trash else ' AND deleted_at IS NULL')+' ORDER BY created, rowid', (collection,))]
 
-def get(jid):
+def get(jid,include_trash=False):
     with db() as c:
         r = c.execute('SELECT * FROM jobs WHERE id=?', (jid,)).fetchone()
-        return dict(r) if r else None
+        return dict(r) if r and (include_trash or not r['deleted_at']) else None
 
 def update(jid, **values):
     allowed = set(SCHEMA) | {'status', 'error', 'result', 'title'}
@@ -126,6 +127,7 @@ def enqueue(videos, model, language, speaker_mode, collection, terms=None):
     with db() as c:
         c.execute('INSERT OR IGNORE INTO collections(name) VALUES(?)',(collection,))
         for v in videos:
+            if c.execute("SELECT 1 FROM jobs WHERE video=? AND deleted_at IS NOT NULL AND job_kind='lesson'",(v['video'],)).fetchone():raise ValueError('This source is in Trash. Restore it before importing again.')
             old=c.execute("SELECT * FROM jobs WHERE video=? AND model=? AND language=? AND speaker_mode=? AND collection=? AND glossary_snapshot=? AND job_kind='lesson' ORDER BY created DESC LIMIT 1",(v['video'],model,language,speaker_mode,collection,terms)).fetchone()
             if old:
                 if old['status'] in ('failed','cancelled'):
@@ -148,7 +150,7 @@ def save_chunk(jid, number, start, end, segments):
 
 def resume_all():
     with db() as c:
-        changed = c.execute("UPDATE jobs SET status='queued', error='', attempt=attempt+1, detail='Queued to resume from saved parts.' WHERE status IN ('paused','interrupted','failed') AND job_kind='lesson'").rowcount
+        changed = c.execute("UPDATE jobs SET status='queued', error='', attempt=attempt+1, detail='Queued to resume from saved parts.' WHERE deleted_at IS NULL AND status IN ('paused','interrupted','failed') AND job_kind='lesson'").rowcount
         counts = _load_counts(c)
         if counts: _save_counts(c, {})
         return changed
@@ -163,7 +165,7 @@ def set_setting(key, value):
 
 def cleanup(now=None):
     now = time.time() if now is None else now
-    for j in rows():
+    for j in rows(include_trash=True):
         if j['status'] in ACTIVE: continue
         with db() as c:
             if c.execute("SELECT 1 FROM jobs WHERE parent_job=? AND status IN ('queued','downloading','normalizing','transcribing','speakers','verifying','paused','interrupted')",(j['id'],)).fetchone():continue
@@ -198,6 +200,7 @@ def delete(jid):
         c.execute('DELETE FROM chunks WHERE job=?', (jid,))
         c.execute('DELETE FROM playlist_items WHERE job=?',(jid,))
         c.execute('DELETE FROM section_history WHERE job=? OR proposal=?',(jid,jid))
+        c.execute('DELETE FROM annotations WHERE job=?',(jid,))
         c.execute('DELETE FROM jobs WHERE id=?', (jid,))
 
 def result(job):

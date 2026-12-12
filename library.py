@@ -15,6 +15,7 @@ import store
 DEFAULT='My lessons'
 
 def initialize(c):
+    c.execute('CREATE TABLE IF NOT EXISTS annotations(id TEXT PRIMARY KEY,job TEXT NOT NULL,at REAL,label TEXT NOT NULL DEFAULT "",body TEXT NOT NULL DEFAULT "",snapshot TEXT NOT NULL DEFAULT "",revision INTEGER NOT NULL DEFAULT 0,updated REAL NOT NULL)')
     c.execute('CREATE TABLE IF NOT EXISTS collections(name TEXT PRIMARY KEY, glossary TEXT NOT NULL DEFAULT "")')
     c.execute('INSERT OR IGNORE INTO collections(name) VALUES(?)',(DEFAULT,))
     c.execute('INSERT OR IGNORE INTO collections(name) SELECT DISTINCT collection FROM jobs WHERE collection IS NOT NULL')
@@ -36,7 +37,7 @@ def collection_name(name):
 
 def collections():
     with store.db() as c:
-        return [dict(r) for r in c.execute("SELECT c.name,c.glossary,count(j.id) AS lessons FROM collections c LEFT JOIN jobs j ON j.collection=c.name AND j.job_kind='lesson' GROUP BY c.name ORDER BY c.name")]
+        return [dict(r) for r in c.execute("SELECT c.name,c.glossary,count(j.id) AS lessons FROM collections c LEFT JOIN jobs j ON j.collection=c.name AND j.job_kind='lesson' AND j.deleted_at IS NULL GROUP BY c.name ORDER BY c.name")]
 
 def create_collection(name,glossary=''):
     name=collection_name(name)
@@ -90,7 +91,7 @@ def playlists():
     with store.db() as c:
         output=[]
         for p in c.execute('SELECT * FROM playlists ORDER BY rowid DESC').fetchall():
-            rows=[dict(r) for r in c.execute('SELECT j.id,j.title,j.status,j.attempt,j.error FROM playlist_items i JOIN jobs j ON j.id=i.job WHERE i.playlist=? ORDER BY i.position,j.created',(p['id'],))]
+            rows=[dict(r) for r in c.execute('SELECT j.id,j.title,j.status,j.attempt,j.error FROM playlist_items i JOIN jobs j ON j.id=i.job WHERE i.playlist=? AND j.deleted_at IS NULL ORDER BY i.position,j.created',(p['id'],))]
             counts={k:sum(j['status']==k for j in rows) for k in {*store.ACTIVE,*store.FINAL,'queued','paused','failed','cancelled','interrupted'}}
             custom=c.execute('SELECT display_name FROM playlist_names WHERE id=?',(p['id'],)).fetchone()
             output.append({**dict(p),'source_title':p['title'],'title':custom[0] if custom else p['title'],'skipped':json.loads(p['skipped']),'lessons':rows,'total':len(rows),'finished':sum(j['status'] in store.FINAL for j in rows),'counts':counts})
@@ -98,12 +99,12 @@ def playlists():
 
 def retry_playlist(pid):
     with store.db() as c:
-        count=c.execute("UPDATE jobs SET status='queued',error='',detail='Retry queued.',attempt=attempt+1 WHERE status='failed' AND id IN (SELECT job FROM playlist_items WHERE playlist=?)",(pid,)).rowcount
+        count=c.execute("UPDATE jobs SET status='queued',error='',detail='Retry queued.',attempt=attempt+1 WHERE deleted_at IS NULL AND status='failed' AND id IN (SELECT job FROM playlist_items WHERE playlist=?)",(pid,)).rowcount
     return count
 
 def record_events():
     with store.db() as c:
-        for j in c.execute('SELECT * FROM jobs').fetchall():
+        for j in c.execute('SELECT * FROM jobs WHERE deleted_at IS NULL').fetchall():
             key=j['status']+':'+str(j['attempt']);old=c.execute('SELECT state FROM observations WHERE job=?',(j['id'],)).fetchone()
             if old and old[0]==key:continue
             c.execute('INSERT OR REPLACE INTO observations VALUES(?,?)',(j['id'],key))
@@ -195,7 +196,7 @@ def notes_text(job,fmt,timestamps=True,speakers=True):
 
 def export_selection(ids,collection,playlist,fmt,timestamps,speakers,zipped):
     if playlist:
-        with store.db() as c:jobs=[dict(r) for r in c.execute('SELECT j.* FROM playlist_items i JOIN jobs j ON j.id=i.job WHERE i.playlist=? ORDER BY i.position,j.created',(playlist,))]
+        with store.db() as c:jobs=[dict(r) for r in c.execute('SELECT j.* FROM playlist_items i JOIN jobs j ON j.id=i.job WHERE i.playlist=? AND j.deleted_at IS NULL ORDER BY i.position,j.created',(playlist,))]
     else:jobs=store.rows(collection)
     selected=set(ids) if ids else None
     jobs=[j for j in jobs if j['job_kind']=='lesson' and j['status'] in store.FINAL and j['result'] and (selected is None or j['id'] in selected)]
