@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.6.0 — redesign candidate
+
+- Separate Library, Add lesson, Settings and offline Help pages.
+- Add explicit video, playlist and local-file source choices.
+- Group saved lessons by playlist, with contextual and bulk export/deletion.
+- Open transcripts as full pages with collapsible export and review tools.
+- Preserve existing data and checkpoint processing; no database migration.
+
 ## 2.5.1 — release candidate
 
 - Show saved checkpoint and unfinished-part repetition on pause/resume.

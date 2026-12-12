@@ -76,3 +76,7 @@ Download a library backup from **App & storage**. **Recover transcripts from a b
 No project license has been selected yet. Public visibility does not grant an open-source license. Do not describe the project as open source until the owner chooses a license.
 
 Lesson Scribe uses FastAPI, Starlette, SQLite, yt-dlp, ffmpeg, whisper.cpp and optional pyannote tooling. These tools and downloaded models have their own licenses and access conditions. See [third-party notes](docs/THIRD-PARTY.md).
+
+## Redesigned workspace (2.6.0 candidate)
+
+Start in Library. Use Add lesson for a video, playlist or local file. Settings contains updates, backups and model setup; Help & About contains offline usage guides and license status. See [the redesign guide](docs/REDESIGN.md) for behavior and Mac acceptance checks.
