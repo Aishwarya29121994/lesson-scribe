@@ -51,6 +51,9 @@ def register(app,health,job_or_404):
     def move(body:Move):library.move_jobs(body.ids,body.collection);return {'ok':True}
     @app.get('/api/playlists')
     def playlists():return library.playlists()
+    @app.patch('/api/playlists/{pid}')
+    def rename(pid:str,body:Collection):
+        library.rename_playlist(pid,body.name);return {'ok':True}
     @app.post('/api/playlists/{pid}/retry-failed')
     def retry(pid:str):return {'retried':library.retry_playlist(pid)}
     @app.get('/api/activity')

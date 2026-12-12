@@ -19,7 +19,10 @@ def test_media_and_invalid_upload(env):
 
 
 def test_restore_is_non_destructive_and_repeatable(env):
-    j=add();finished(j);original=store.get(j['id'])['result']
+    j=add();finished(j);
+    import library
+    library.create_collection('Old folder');library.move_jobs([j['id']],'Old folder')
+    original=store.get(j['id'])['result']
     backup=env/'backup.sqlite3'
     with store.db() as src:
         dst=sqlite3.connect(backup);src.backup(dst);dst.close()
@@ -31,6 +34,7 @@ def test_restore_is_non_destructive_and_repeatable(env):
         store.delete(j['id'])
         token=c.post('/api/restore/preview',content=payload).json()['token']
         assert c.post('/api/restore/'+token).json()['restored']==1
+        assert store.get(j['id'])['collection']=='My lessons'
         assert store.get(j['id'])['result']==original
         assert c.post('/api/restore/preview',content=b'not sqlite').status_code==400
 

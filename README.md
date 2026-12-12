@@ -32,20 +32,22 @@ macOS, Homebrew, Python 3.12, ffmpeg/ffprobe, whisper.cpp and Deno. Setup instal
 
 4. Open **Lesson Scribe** from your Applications folder, or visit `http://127.0.0.1:8765`.
 
-Setup installs the small model by default. Additional models can be downloaded inside **App & storage → Speech models**. Do not move the application folder after installing its background service.
+Setup installs the small model by default. Additional models can be downloaded inside **Settings → Transcription & models**. Do not move the application folder after installing its background service.
 
 ## Updating an existing installation
 
-If **App & storage → Updates** is enabled, choose a trusted Lesson Scribe update ZIP and click **Install update**. Do not unzip it or replace application folders. A GitHub source-code ZIP is not an in-app update package.
+If **Settings → Updates** is enabled, choose a trusted Lesson Scribe update ZIP and click **Install update**. Do not unzip it or replace application folders. A GitHub source-code ZIP is not an in-app update package.
 
 Older installations may need the one-time update-support migration. See [UPDATES.md](UPDATES.md). Only install executable update packages from a trusted source; checksums detect corruption, not author identity.
 
 ## Everyday use
 
-1. Paste public YouTube links and click **Preview lessons**.
-2. Select lessons, language, model and speaker mode, then **Transcribe selected**. Alternatively, choose a local file and click **Upload and transcribe**.
-3. Follow the stage and measured progress in **Your lessons**. ETA applies to transcription when enough measurements exist; it is not a guaranteed completion time.
-4. Open a Ready transcript, review passages and speaker labels, then export Markdown or plain text.
+1. Open **Add lessons** and choose an existing folder, create one, or use Unfiled.
+2. Choose YouTube videos, a playlist, or an audio/video file (up to 2 GB). Choose the model and language before continuing. PDF and Word files are not supported.
+3. **Continue: review lessons** checks YouTube links without starting transcription. Confirm the selection with **Transcribe N lessons**. For local recordings, review the file, then **Upload and transcribe**.
+4. Library shows ten lessons per page. Folder, search and status filters combine; **Clear filters** returns to all lessons. Moving lessons preserves transcripts; deleting a folder moves its lessons to Unfiled.
+5. Open a Ready lesson. **View everything** reads and copies passages; **Export** previews, copies or downloads Markdown/plain text. Review and More actions are separate tabs.
+6. Follow processing details and measured progress. ETA covers transcription only and is not a guaranteed completion time.
 
 **All audio processed** means the measured audio intervals were submitted successfully; it does not mean every word is correct. A transcript is not Ready until saving completes.
 
@@ -53,7 +55,7 @@ Older installations may need the one-time update-support migration. See [UPDATES
 
 Data is stored in `~/Library/Application Support/Playlist Transcriber/`, separately from the application code. Transcripts remain until deleted. Working and playback audio are generally retained for seven days; keep your own original uploads.
 
-Download a library backup from **App & storage**. **Recover transcripts from a backup** previews a SQLite backup (up to 64 MB) and adds missing finished transcripts without replacing existing IDs. It does not restore audio, models, settings, playlists, unfinished jobs or section-proposal history. See [recovery guidance](docs/RECOVERY.md).
+Download a library backup from **Settings → Backups & recovery**. **Recover transcripts from a backup** previews a SQLite backup (up to 64 MB) and adds missing finished transcripts without replacing existing IDs. Restored transcripts go to Unfiled. It does not restore audio, models, settings, folders, playlists, unfinished jobs or section-proposal history. See [recovery guidance](docs/RECOVERY.md).
 
 ## Limitations
 
@@ -77,6 +79,6 @@ No project license has been selected yet. Public visibility does not grant an op
 
 Lesson Scribe uses FastAPI, Starlette, SQLite, yt-dlp, ffmpeg, whisper.cpp and optional pyannote tooling. These tools and downloaded models have their own licenses and access conditions. See [third-party notes](docs/THIRD-PARTY.md).
 
-## Redesigned workspace (2.6.0 candidate)
+## Redesigned workspace (2.7.0 candidate)
 
-Start in Library. Use Add lesson for a video, playlist or local file. Settings contains updates, backups and model setup; Help & About contains offline usage guides and license status. See [the redesign guide](docs/REDESIGN.md) for behavior and Mac acceptance checks.
+Start in Library. Use Add lessons for a video, playlist or local file. Settings contains updates, backups and model setup; Help & About contains offline usage guides and license status. See [the redesign guide](docs/REDESIGN.md) for behavior and Mac acceptance checks.

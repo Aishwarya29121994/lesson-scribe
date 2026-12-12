@@ -38,10 +38,12 @@ def inspect_backup(path):
 
 def register(app):
     @app.post('/api/media')
-    async def media(request:Request,model:str='small',language:str='auto',name:str='Uploaded lesson'):
+    async def media(request:Request,model:str='small',language:str='auto',name:str='Uploaded lesson',collection:str='My lessons'):
         from languages import LANGUAGES
         if model not in {'small','medium','large-v3-turbo','large-v3-turbo-q5_0'} or not (store.DATA/'models'/f'ggml-{model}.bin').exists():raise HTTPException(400,'Select an installed speech model.')
         if language not in LANGUAGES:raise HTTPException(400,'Unsupported language.')
+        import library
+        if collection not in {f['name'] for f in library.collections()}:raise HTTPException(400,'Choose an existing folder.')
         jid=uuid.uuid4().hex;work=store.DATA/'work'/jid;work.mkdir(parents=True)
         try:
             source=work/'source.media'
@@ -50,7 +52,7 @@ def register(app):
             except RuntimeError:raise HTTPException(400,'Cannot read usable audio from this file. Choose a supported audio or video file.')
             (work/'source.info.json').write_text(json.dumps({'duration':duration}))
             with store.db() as c:
-                c.execute("INSERT INTO jobs(id,video,title,model,status,created,collection,language,speaker_mode,expected_duration,source_kind) VALUES(?,?,?,?,?,?,?,?,?,?,?)",(jid,jid[:11],Path(name).name[:500] or 'Uploaded lesson',model,'queued',time.time(),'My lessons',language,'unspecified',duration,'local'))
+                c.execute("INSERT INTO jobs(id,video,title,model,status,created,collection,language,speaker_mode,expected_duration,source_kind) VALUES(?,?,?,?,?,?,?,?,?,?,?)",(jid,jid[:11],Path(name).name[:500] or 'Uploaded lesson',model,'queued',time.time(),collection,language,'unspecified',duration,'local'))
             return {'id':jid}
         except BaseException:
             shutil.rmtree(work,ignore_errors=True)
@@ -66,7 +68,7 @@ def register(app):
         try:
             await receive(request,path,64*1024**2)
             rows=await asyncio.to_thread(inspect_backup,path)
-            return {'token':token,'transcripts':len(rows),'message':'Restore adds missing finished transcripts. Existing lessons stay unchanged. Audio, models, settings and unfinished jobs are not restored.'}
+            return {'token':token,'transcripts':len(rows),'message':'Restore adds missing finished transcripts. Existing lessons stay unchanged. Restored transcripts go to Unfiled. Audio, models, settings, folder/playlist organization and unfinished jobs are not restored.'}
         except Exception as e:
             path.unlink(missing_ok=True)
             raise HTTPException(400,str(e))
@@ -83,7 +85,7 @@ def register(app):
             columns={r[1] for r in c.execute('PRAGMA table_info(jobs)')}
             for row in rows:
                 row={k:v for k,v in row.items() if k in columns}
-                row.update(audio_expires=0,job_kind='lesson',parent_job=None,section_spec=None)
+                row.update(audio_expires=0,job_kind='lesson',parent_job=None,section_spec=None,collection='My lessons')
                 keys=list(row)
                 count+=c.execute('INSERT OR IGNORE INTO jobs('+','.join(keys)+') VALUES('+','.join('?' for _ in keys)+')',[row[k] for k in keys]).rowcount
         path.unlink(missing_ok=True)

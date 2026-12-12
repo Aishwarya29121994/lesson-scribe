@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.7.0 — workspace candidate
+
+- Add folders, safe moves/deletion, custom playlist names and ten-lesson pagination.
+- Put folder, model and language choices before explicit import review and confirmation.
+- Separate View everything, Export, Review and More actions in the reader.
+- Copy matching passages or one passage with timestamps, separately from full transcript/export copying.
+- Preserve source playlist names, checkpoint data and existing transcripts. Recovered transcripts enter Unfiled.
+
 ## 2.6.0 — redesign candidate
 
 - Separate Library, Add lesson, Settings and offline Help pages.

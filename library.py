@@ -19,6 +19,7 @@ def initialize(c):
     c.execute('INSERT OR IGNORE INTO collections(name) VALUES(?)',(DEFAULT,))
     c.execute('INSERT OR IGNORE INTO collections(name) SELECT DISTINCT collection FROM jobs WHERE collection IS NOT NULL')
     c.execute('CREATE TABLE IF NOT EXISTS playlists(id TEXT PRIMARY KEY,title TEXT,url TEXT,skipped TEXT DEFAULT "[]")')
+    c.execute('CREATE TABLE IF NOT EXISTS playlist_names(id TEXT PRIMARY KEY,display_name TEXT NOT NULL)')
     c.execute('CREATE TABLE IF NOT EXISTS playlist_items(playlist TEXT,job TEXT,position INTEGER,PRIMARY KEY(playlist,job))')
     c.execute('CREATE TABLE IF NOT EXISTS activity(id TEXT PRIMARY KEY,created REAL,kind TEXT,message TEXT,notify INTEGER,delivery TEXT DEFAULT "pending")')
     c.execute('CREATE TABLE IF NOT EXISTS observations(job TEXT PRIMARY KEY,state TEXT)')
@@ -30,7 +31,7 @@ def initialize(c):
 
 def collection_name(name):
     name=name.strip()
-    if not name or len(name)>120 or any(ord(x)<32 for x in name) or name=='__new__':raise ValueError('Enter a collection name of 1–120 characters.')
+    if not name or len(name)>120 or any(ord(x)<32 for x in name) or name=='__new__':raise ValueError('Enter a folder name of 1–120 characters.')
     return name
 
 def collections():
@@ -40,28 +41,28 @@ def collections():
 def create_collection(name,glossary=''):
     name=collection_name(name)
     with store.db() as c:
-        if any(r[0].casefold()==name.casefold() for r in c.execute('SELECT name FROM collections')):raise ValueError('A collection with that name already exists.')
+        if any(r[0].casefold()==name.casefold() for r in c.execute('SELECT name FROM collections')):raise ValueError('A folder with that name already exists.')
         c.execute('INSERT INTO collections VALUES(?,?)',(name,glossary))
     return name
 
 def change_collection(name,new_name,glossary):
     new_name=collection_name(new_name)
-    if name==DEFAULT and new_name!=DEFAULT:raise ValueError('The default collection cannot be renamed.')
+    if name==DEFAULT and new_name!=DEFAULT:raise ValueError('Unfiled cannot be renamed.')
     with store.db() as c:
-        if not c.execute('SELECT 1 FROM collections WHERE name=?',(name,)).fetchone():raise ValueError('Collection not found.')
-        if any(r[0]!=name and r[0].casefold()==new_name.casefold() for r in c.execute('SELECT name FROM collections')):raise ValueError('A collection with that name already exists.')
+        if not c.execute('SELECT 1 FROM collections WHERE name=?',(name,)).fetchone():raise ValueError('Folder not found.')
+        if any(r[0]!=name and r[0].casefold()==new_name.casefold() for r in c.execute('SELECT name FROM collections')):raise ValueError('A folder with that name already exists.')
         c.execute('UPDATE collections SET name=?,glossary=? WHERE name=?',(new_name,glossary,name))
         c.execute('UPDATE jobs SET collection=? WHERE collection=?',(new_name,name))
 
 def delete_collection(name):
-    if name==DEFAULT:raise ValueError('The default collection cannot be deleted.')
+    if name==DEFAULT:raise ValueError('Unfiled cannot be deleted.')
     with store.db() as c:
         c.execute('UPDATE jobs SET collection=? WHERE collection=?',(DEFAULT,name))
         c.execute('DELETE FROM collections WHERE name=?',(name,))
 
 def move_jobs(ids,name):
     with store.db() as c:
-        if not c.execute('SELECT 1 FROM collections WHERE name=?',(name,)).fetchone():raise ValueError('Collection not found.')
+        if not c.execute('SELECT 1 FROM collections WHERE name=?',(name,)).fetchone():raise ValueError('Folder not found.')
         if any(not c.execute("SELECT 1 FROM jobs WHERE id=? AND job_kind='lesson'",(jid,)).fetchone() for jid in ids):raise ValueError('A selected lesson no longer exists.')
         for jid in ids:
             c.execute('UPDATE jobs SET collection=? WHERE id=? OR parent_job=?',(name,jid,jid))
@@ -91,7 +92,8 @@ def playlists():
         for p in c.execute('SELECT * FROM playlists ORDER BY rowid DESC').fetchall():
             rows=[dict(r) for r in c.execute('SELECT j.id,j.title,j.status,j.attempt,j.error FROM playlist_items i JOIN jobs j ON j.id=i.job WHERE i.playlist=? ORDER BY i.position,j.created',(p['id'],))]
             counts={k:sum(j['status']==k for j in rows) for k in {*store.ACTIVE,*store.FINAL,'queued','paused','failed','cancelled','interrupted'}}
-            output.append({**dict(p),'skipped':json.loads(p['skipped']),'lessons':rows,'total':len(rows),'finished':sum(j['status'] in store.FINAL for j in rows),'counts':counts})
+            custom=c.execute('SELECT display_name FROM playlist_names WHERE id=?',(p['id'],)).fetchone()
+            output.append({**dict(p),'source_title':p['title'],'title':custom[0] if custom else p['title'],'skipped':json.loads(p['skipped']),'lessons':rows,'total':len(rows),'finished':sum(j['status'] in store.FINAL for j in rows),'counts':counts})
         return output
 
 def retry_playlist(pid):
@@ -250,3 +252,10 @@ def compatibility(raw):
       'media_observed':'Media delivery was observed. Full audio retrieval still requires a separate authorized test.',
       'inconclusive':'Open the checker, reload the lesson and play 15–30 seconds, then save another report.'}[status]
     return {'status':status,'hosts':sorted(hosts),'signals':sorted(signals),'explanation':explanation,'extraction_supported':False}
+
+
+def rename_playlist(pid,name):
+    name=collection_name(name)
+    with store.db() as c:
+        if not c.execute('SELECT 1 FROM playlists WHERE id=?',(pid,)).fetchone():raise ValueError('Playlist not found.')
+        c.execute('INSERT INTO playlist_names VALUES(?,?) ON CONFLICT(id) DO UPDATE SET display_name=excluded.display_name',(pid,name))

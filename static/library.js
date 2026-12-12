@@ -29,7 +29,7 @@ window.prepareSectionReader=()=>{
  for(const id of ['section-first','section-last'])$(id).replaceChildren(...state.transcript.segments.map((s,i)=>new Option(`${i+1} · ${stamp(s.start)} · ${s.text.slice(0,55)}`,String(i))));
  $('section-model').replaceChildren(...[...$('model').options].map(o=>{const n=new Option(o.textContent,o.value);n.disabled=o.disabled;return n;}));$('section-model').value=state.reader.model;
  $('section-language').replaceChildren(...[...$('language').options].map(o=>new Option(o.textContent,o.value)));$('section-language').value=state.reader.language;
- $('section-glossary').value='';$('section-redownload').checked=false;$('section-proposals').replaceChildren();refreshSections();
+ $('section-glossary').value='';$('section-redownload').checked=false;$('section-proposals').replaceChildren();if(!window.reviewTabActive||window.reviewTabActive())refreshSections();
 };
 $('request-section').onclick=async()=>{try{if(state.editing)throw Error('Save or cancel your current edit first.');await api(`/api/jobs/${state.reader.id}/sections`,{first:Number($('section-first').value),last:Number($('section-last').value),model:$('section-model').value,language:$('section-language').value,glossary:$('section-glossary').value.trim()||null,redownload:$('section-redownload').checked});$('reader-notice').textContent='Section queued. Your original text stays unchanged until you accept the proposal.';await refreshSections();}catch(e){feedback('reader-notice',e);}};
 async function refreshSections(){
@@ -54,7 +54,7 @@ async function refreshLibrary(){
  $('activity-list').replaceChildren(...activity.events.map(e=>el('p',new Date(e.created*1000).toLocaleString()+' · '+e.message+' · '+e.delivery)));
  if(!activity.events.length)$('activity-list').append(el('p','Completion and failure events appear here.','hint'));
  $('troubleshooting-jobs').replaceChildren(...diagnostics.jobs.filter(j=>active.includes(j.status)||j.status==='failed').map(j=>{const card=el('div','','playlist-row');const lesson=state.jobs.find(x=>x.id===j.id);card.append(el('span',(lesson?.title||'Section task')+' · '+(statusNames[j.status]||j.status)+(j.help?' · '+j.help:'')));if(j.heartbeat_at)card.append(el('span','Worker update '+new Date(j.heartbeat_at*1000).toLocaleTimeString(),'hint'));if(j.status==='failed')card.append(action('Retry',async()=>{await api(`/api/jobs/${j.id}/retry`,{});await refresh();}));else card.append(action('Pause',async()=>{await api(`/api/jobs/${j.id}/pause`,{});await refresh();}));return card;}));
- if($('reader').open&&!state.editing)await refreshSections();
+ if($('reader').open&&!state.editing&&(!window.reviewTabActive||window.reviewTabActive()))await refreshSections();
  }catch(e){/* Main status and update panels handle connection interruptions. */}finally{libraryPolling=false;}
 }
 refreshLibrary();setInterval(refreshLibrary,5000);
