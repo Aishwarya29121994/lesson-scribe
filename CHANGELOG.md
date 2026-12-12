@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.7.1 — library refresh fix
+
+- Refresh lesson cards, totals and page boundaries immediately after successful mutations, even when More is open or focused.
+- Retry a pending library refresh instead of dropping it while another request is running.
+- Dismiss success notices after five seconds; add a dismiss button and keep errors visible.
+- Browser regression coverage for menu, bulk and reader deletion, last-page shrinkage and failed deletions.
+
 ## 2.7.0 — workspace candidate
 
 - Add folders, safe moves/deletion, custom playlist names and ten-lesson pagination.

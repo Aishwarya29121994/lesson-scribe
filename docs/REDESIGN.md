@@ -1,4 +1,4 @@
-# Study workspace — 2.7.0 candidate
+# Study workspace — 2.7.1 candidate
 
 Library is the home screen. Navigation has Library, Add lessons, Settings, and Help & About. Hash routes reopen transcripts directly; returning from the reader preserves Library's current filters and page.
 
@@ -30,3 +30,5 @@ node tests/workspace_browser.cjs
 Use a fresh data directory for the seed. The browser test covers 35 lessons, pagination, filters, clipboard scope, export parity, unsaved edits, model persistence, folder creation, explicit import review and mobile overflow. Earlier browser audit scripts describe previous UI versions and are not current acceptance scripts.
 
 Mac acceptance remains required: back up the library, install the update through Settings, verify existing lessons/models, process one real lesson into a folder, pause/resume after a saved part, edit/reopen text, copy search matches, export both formats, and restart the app. No real Mac recording, notification delivery, or speech-model benchmark is claimed by the Linux tests.
+
+Library mutations bypass the menu/focus polling guard so deleted rows disappear immediately. In-flight responses predating a mutation are discarded and fetched again. Success notices expire after five seconds (paused while hovered/focused); errors stay until dismissed. `tests/deletion_browser.cjs` exercises menu/bulk/reader deletion, last-page correction and failure retention against a fresh seed.

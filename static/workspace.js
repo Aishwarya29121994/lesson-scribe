@@ -1,6 +1,6 @@
 'use strict';
 // Folder organization and reader controls. Existing processing APIs remain compatible.
-let folders=[],libraryPageNumber=1,libraryRequest=0,libraryBusy=false;
+let folders=[],libraryPageNumber=1,libraryRequest=0,libraryBusy=false,libraryPending=false,renderedMutationVersion=-1;
 let readerTab='read',previewRequested=false;
 const folderLabel=n=>n==='My lessons'?'Unfiled':n;
 const destination=document.createElement('select');destination.id='destination-folder';destination.setAttribute('aria-label','Save to folder');
@@ -26,8 +26,9 @@ const processingSummary=el('p','','hint');$('queue-banner').after(processingSumm
 folderFilter.onchange=()=>{libraryPageNumber=1;renderLibrary();};$('status-filter').onchange=()=>{libraryPageNumber=1;renderLibrary();};$('search').addEventListener('input',()=>{libraryPageNumber=1;});
 // Importing from a selected folder carries that destination into Add lessons.
 document.addEventListener('click',e=>{if(e.target.closest('a[href="#/add"]'))destination.value=folderFilter.value||'My lessons';},true);
-window.renderLibrary=async()=>{if(libraryBusy)return;libraryBusy=true;const request=++libraryRequest;try{const query=new URLSearchParams({folder:folderFilter.value,q:$('search').value.trim(),status:$('status-filter').value,page:libraryPageNumber});const data=await api('/api/library?'+query);if(request!==libraryRequest)return;
- if($('jobs').querySelector('.lesson-menu[open]')||$('jobs').contains(document.activeElement))return;
+window.renderLibrary=async()=>{if(libraryBusy){libraryPending=true;return;}libraryBusy=true;const request=++libraryRequest,mutationVersion=libraryMutationVersion;try{const query=new URLSearchParams({folder:folderFilter.value,q:$('search').value.trim(),status:$('status-filter').value,page:libraryPageNumber});const data=await api('/api/library?'+query);if(request!==libraryRequest)return;if(mutationVersion!==libraryMutationVersion){libraryPending=true;return;}
+ if(mutationVersion===renderedMutationVersion&&($('jobs').querySelector('.lesson-menu[open]')||$('jobs').contains(document.activeElement)))return;
+ renderedMutationVersion=mutationVersion;
  libraryPageNumber=data.page;const allIds=new Set(state.jobs.map(j=>j.id));selectedJobs=new Set([...selectedJobs].filter(id=>allIds.has(id)));$('selection-count').textContent=selectedJobs.size+' selected across pages';$('selection-toolbar').hidden=!selectedJobs.size;
  $('lesson-count').textContent=data.total?`Showing ${(data.page-1)*10+1}–${Math.min(data.page*10,data.total)} of ${data.total} lessons`:'0 lessons';filterInfo.textContent=[folderFilter.value?'Folder: '+folderLabel(folderFilter.value):'All folders',$('search').value?'Search: '+$('search').value:'',$('status-filter').value?'Status: '+$('status-filter').selectedOptions[0].text:''].filter(Boolean).join(' · ');processingSummary.textContent=data.processing?`${data.processing} lessons processing or queued across your library.`:'';
  const resume=state.jobs.filter(j=>['failed','paused','interrupted'].includes(j.status)).length;$('resume-all-button').hidden=!resume;$('resume-all-button').textContent=`Resume all (${resume})`;
@@ -36,7 +37,7 @@ window.renderLibrary=async()=>{if(libraryBusy)return;libraryBusy=true;const requ
  const card=jobCard(j,j.primary_playlist||'single');card.querySelector('input').onchange=e=>{e.target.checked?selectedJobs.add(j.id):selectedJobs.delete(j.id);$('selection-count').textContent=selectedJobs.size+' selected across pages';$('selection-toolbar').hidden=!selectedJobs.size;};card.querySelector('.meta').append(document.createTextNode(' · '+folderLabel(j.collection)));if(j.playlist_memberships.length>1)card.append(el('p','Also in: '+j.playlist_memberships.slice(1).map(p=>p.title).join(', '),'hint'));card.querySelector('.lesson-menu').append(action('Move to folder…',()=>folderEditor('move',folderFilter,[j.id])));$('jobs').append(card);}
  if(!data.items.length)$('jobs').append(el('p','No lessons match these filters. Clear filters or add a lesson.','empty'));
  pagination.replaceChildren();const prev=action('Previous',()=>{libraryPageNumber--;renderLibrary();}),next=action('Next',()=>{libraryPageNumber++;renderLibrary();});prev.disabled=data.page===1;next.disabled=data.page===data.pages;pagination.append(prev,el('span',`Page ${data.page} of ${data.pages}`),next);updateExportCount();
- }catch(e){notice('Could not load library: '+e.message,true);}finally{libraryBusy=false;}};
+ }catch(e){notice('Could not load library: '+e.message,true);}finally{libraryBusy=false;if(libraryPending){libraryPending=false;await renderLibrary();}}};
 // Essential import choices appear before either source can be submitted.
 const essentials=el('div','','fields import-essentials');for(const id of ['model','language'])essentials.append($(id).closest('label'));$('import-advanced').before(essentials);
 $('model').addEventListener('change',()=>localStorage.setItem('lesson-model',$('model').value));
@@ -77,7 +78,7 @@ window.readerOpened=()=>{previewRequested=false;previewDetails.open=false;select
 readerExport.addEventListener('toggle',()=>{if(readerExport.open&&$('reader').open&&readerTab!=='export'&&window.nextReaderTab==='export')selectReaderTab('export');});
 const oldMenuFor=menuFor;menuFor=function(j){const menu=oldMenuFor(j);const exportButton=[...menu.querySelectorAll('button')].find(b=>b.textContent==='Export transcript');if(exportButton){const clone=exportButton.cloneNode(true);clone.onclick=async()=>{window.nextReaderTab='export';try{await openReader(j);}catch(e){notice(e.message,true);}};exportButton.replaceWith(clone);}return menu;};
 helpTopics['getting-started'][1]=['Choose Add lessons, select or create a destination folder, then choose YouTube videos, a playlist, or an audio/video file. Unfiled is the default destination.','Model and language are visible before confirmation. Continue checks the source; Transcribe starts processing. Local files must contain readable audio, for example MP3, WAV, M4A, MP4 or MOV, up to 2 GB. PDF and Word files are not supported.','Library shows ten lessons per page. Folder, search and status filters combine; Clear filters shows everything. A lesson belongs to one folder. Deleting a folder moves lessons to Unfiled.','View everything reads and copies passages. Export offers Markdown or plain text with preview, copy and download. Review and More actions are tabs above the transcript.'];
-helpTopics.about[1][0]=helpTopics.about[1][0].replace('2.6.0','2.7.0');helpTopics['whats-new'][1].unshift('2.7.0 candidate: folders, ten-lesson pages, explicit import review, visible model choices, and scoped transcript copying.');
+helpTopics.about[1][0]=helpTopics.about[1][0].replace('2.6.0','2.7.1');helpTopics['whats-new'][1].unshift('2.7.0 candidate: folders, ten-lesson pages, explicit import review, visible model choices, and scoped transcript copying.');
 refreshFolders().then(()=>renderLibrary()).catch(e=>notice(e.message,true));
 
 window.addEventListener('hashchange',()=>{if(currentRoute==='add')importLayout();});
