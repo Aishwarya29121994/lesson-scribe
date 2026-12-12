@@ -21,3 +21,11 @@ User reports selecting four playlist lessons, all completing with readable trans
 Added tests before and after the first saved part. These simulate speech recognition with real audio preparation and verify no redownload and that saved parts are skipped. Version 2.5.1 adds explicit resume position, reused parts and cache reuse diagnostics. The original user's zero-progress report remains consistent with an unfinished first part; no evidence of actual saved-part loss has been established. Mac retest remains pending.
 
 Additional user-reported passes: local Tamil media produced text; English media and editing worked; edits survived refresh. Backup recovery reported zero restored/three existing and preserved an edited sentence. Recognition accuracy and restoring missing transcripts remain unverified.
+
+## 2026-12-07 — version 2.7.1
+
+User explicitly confirmed the deletion fix works on their Mac: the deleted lesson disappears without a page refresh and the success notice closes automatically. Earlier checkpoint feedback was also user-confirmed at 00:05:00 with one reused part. This does not establish that every release acceptance check is complete.
+
+## 2026-12-12 — release review
+
+Existing PRs #1–#5 had successful GitHub checks and were merged in dependency order. Main now contains the work through 2.7.1. New backup/storage, Trash and annotation changes remain a separate candidate. Full Mac update/restart, missing-item recovery and the new workflows still require acceptance; no stable-release claim is made.

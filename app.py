@@ -27,7 +27,7 @@ import update_api
 from languages import LANGUAGES
 
 ROOT=Path(__file__).parent
-VERSION='2.7.1'
+VERSION='2.10.0'
 runner=engine.Runner()
 preview_lock=asyncio.Lock()
 model_download={'active':False,'model':None,'progress':0.0,'detail':'','error':''}
@@ -210,6 +210,9 @@ def enqueue(body: Selection):
     if body.language not in LANGUAGES: raise HTTPException(400,'Unsupported language code')
     if not (store.DATA/'models'/f'ggml-{body.model}.bin').exists(): raise HTTPException(409,f'Install the {body.model} model from App & storage → Speech models.')
     if body.speaker_mode=='auto' and not speakers_ready(): raise HTTPException(409,'Install the optional speaker model first using Setup Speakers.command, or choose manual speaker labels.')
+    with store.db() as c:
+        matches=[dict(r) for v in body.videos for r in c.execute("SELECT id,title FROM jobs WHERE video=? AND deleted_at IS NOT NULL AND job_kind='lesson'",(v.video,))]
+    if matches:raise HTTPException(409,{'message':'Some sources are in Trash. Restore them before importing again.','trashed':matches})
     collection=body.collection.strip()
     if not collection: raise HTTPException(400,'Enter a collection name.')
     for group in body.imports:
@@ -340,8 +343,9 @@ def delete_job(jid):
     if j['status'] in (*store.ACTIVE,'queued'): raise HTTPException(409,'Pause or cancel the lesson before deleting it.')
     with store.db() as c:
         if c.execute("SELECT 1 FROM jobs WHERE parent_job=? AND status IN ('queued','downloading','normalizing','transcribing','speakers','verifying','paused','interrupted')",(jid,)).fetchone():raise HTTPException(409,'Cancel section jobs before deleting this lesson.')
-    store.delete(jid)
-    return {'ok':True}
+    import journal
+    journal.trash([jid])
+    return {'ok':True,'trashed':[jid]}
 
 @app.get('/api/jobs/{jid}/export')
 def download(jid,fmt:Literal['txt','md','json','srt','vtt']='md',timestamps:bool=True,speakers:bool=True):
@@ -374,5 +378,11 @@ import transfer_api
 transfer_api.register(app)
 library_api.register(app,health,job_or_404)
 update_api.register(app,VERSION)
+
+import protection
+protection.register(app)
+
+import journal
+journal.register(app)
 
 app.mount('/',StaticFiles(directory=ROOT/'static',html=True),name='ui')

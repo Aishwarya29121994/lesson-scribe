@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.10.0 — library protection candidate
+
+- Versioned text-library backup with folders, playlist names, Trash state and annotations; inspect-before-restore and safety snapshots.
+- Measured storage usage and guarded retained-audio cleanup.
+- Recoverable Trash, Undo, Restore, explicit permanent deletion, and recovery prompts for trashed YouTube sources.
+- Timestamp bookmarks and independent personal notes, optimistic edit checks and Markdown/plain-text export.
+- Browser regression suites now run in CI against isolated synthetic libraries.
+
+Development candidates 2.8.0 and 2.9.0 staged backup/storage and Trash respectively; 2.10.0 is the combined acceptance candidate.
+
 ## 2.7.1 — library refresh fix
 
 - Refresh lesson cards, totals and page boundaries immediately after successful mutations, even when More is open or focused.

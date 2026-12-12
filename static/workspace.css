@@ -2,3 +2,4 @@
 @media(max-width:740px){.destination-row{flex-wrap:wrap}.destination-row label{flex-basis:100%}.reader-tabs button{flex:1;min-width:40%}.pagination{gap:12px}.playlist-heading{gap:8px}.import-essentials{grid-template-columns:1fr}.reader-panel .reader-tools button{white-space:normal}}
 
 #notice{display:flex;align-items:center;gap:16px;justify-content:space-between}#notice>span{overflow-wrap:anywhere}.notice-dismiss{flex-shrink:0;background:transparent;color:inherit;border:1px solid currentColor;padding:4px 12px;font-size:20px}
+.bookmark-passage{grid-column:2;justify-self:start;font-size:12px;padding:6px 10px}#lesson-notes-panel p{white-space:pre-wrap;overflow-wrap:anywhere}dialog label{margin:16px 0}#screen-trash .lesson button{margin:8px}#settings-protection>button,#settings-protection>a{margin:8px}

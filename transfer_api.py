@@ -1,5 +1,5 @@
 """Local media upload and non-destructive transcript recovery from SQLite backups."""
-import asyncio,json,shutil,sqlite3,time,uuid
+import asyncio,json,shutil,sqlite3,time,uuid,re
 from pathlib import Path
 from fastapi import HTTPException,Request
 import store,engine
@@ -28,6 +28,7 @@ def inspect_backup(path):
         if len(rows)>10000:raise ValueError('Backup exceeds 10,000 transcripts.')
         rows=[row for row in rows if row.get('job_kind','lesson')=='lesson']
         for row in rows:
+            if not isinstance(row.get('id'),str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,128}',row['id']):raise ValueError('Invalid lesson identifier in backup.')
             data=json.loads(row['result'])
             if not isinstance(data.get('segments'),list) or not isinstance(data.get('text'),str):raise ValueError('Invalid transcript in backup.')
             for segment in data['segments']:

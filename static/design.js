@@ -115,4 +115,4 @@ $('jobs').addEventListener('focusout',()=>setTimeout(()=>renderLibrary(),0));
 $('jobs').addEventListener('toggle',e=>{if(e.target.classList.contains('lesson-menu')&&!e.target.open){librarySignature='';setTimeout(()=>renderLibrary(),0);}},true);
 $('library').querySelector('.export-bar').prepend($('queue-button'),$('resume-all-button'));
 main.append(document.querySelector('footer'));
-route();renderLibrary();
+document.addEventListener('DOMContentLoaded',()=>{route();renderLibrary();});
