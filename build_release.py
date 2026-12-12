@@ -9,7 +9,7 @@ ROOT=Path(__file__).parent
 
 def build(output,notes):
     version=re.search(r"^VERSION='([^']+)'",(ROOT/'app.py').read_text(),re.M)[1]
-    paths=sorted([*ROOT.glob('*.py'),*ROOT.glob('*.command'),ROOT/'requirements.lock',ROOT/'requirements.txt',ROOT/'README.md',ROOT/'UPDATES.md',* (ROOT/'static').glob('*')])
+    paths=sorted([*ROOT.glob('*.py'),*ROOT.glob('*.command'),ROOT/'requirements.lock',ROOT/'requirements.txt',ROOT/'README.md',ROOT/'UPDATES.md',ROOT/'SECURITY.md',ROOT/'CHANGELOG.md',ROOT/'CONTRIBUTING.md',*(ROOT/'docs').glob('*.md'),* (ROOT/'static').glob('*')])
     excluded={'build_release.py','migrate_install.py','Install Update Support.command'}
     files={p.relative_to(ROOT).as_posix():p.read_bytes() for p in paths if p.is_file() and p.name not in excluded}
     manifest={'app':'lesson-scribe','protocol':1,'schema':2,'migration':'additive','version':version,'notes':notes,
