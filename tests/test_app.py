@@ -323,3 +323,33 @@ def test_update_waits_for_saved_chunk_then_resumes(env,monkeypatch):
     asyncio.run(FakeSpeechRunner().run(store.get(job['id'])))
     assert store.get(job['id'])['status'] in store.FINAL
     assert len(store.chunks(job['id']))==3
+
+
+def test_resume_reuses_checkpoint_and_explains_start(env,monkeypatch):
+    monkeypatch.setattr(engine,'CHUNK_SECONDS',2)
+    j=add();first=FakeSpeechRunner(fail_at=2)
+    asyncio.run(first.run(j))
+    resumed=FakeSpeechRunner()
+    asyncio.run(resumed.run(store.get(j['id'])))
+    done=store.get(j['id'])
+    assert done['status']=='completed'
+    assert resumed.downloads==0
+    assert resumed.inferences==2
+    assert done['reused_parts']==1
+    assert done['resume_from_seconds']==2
+    assert done['audio_reuse']=='prepared_audio'
+    assert 'Resuming from 00:00:02' in done['resume_note']
+
+
+def test_pause_before_first_checkpoint_explains_repeated_part(env,monkeypatch):
+    monkeypatch.setattr(engine,'CHUNK_SECONDS',2)
+    j=add();first=FakeSpeechRunner(fail_at=1)
+    asyncio.run(first.run(j))
+    assert not store.chunks(j['id'])
+    resumed=FakeSpeechRunner()
+    asyncio.run(resumed.run(store.get(j['id'])))
+    done=store.get(j['id'])
+    assert resumed.downloads==0
+    assert done['reused_parts']==0
+    assert done['resume_from_seconds']==0
+    assert 'No full part was saved yet' in done['resume_note']

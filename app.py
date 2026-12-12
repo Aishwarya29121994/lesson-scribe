@@ -27,7 +27,7 @@ import update_api
 from languages import LANGUAGES
 
 ROOT=Path(__file__).parent
-VERSION='2.5.0'
+VERSION='2.5.1'
 runner=engine.Runner()
 preview_lock=asyncio.Lock()
 model_download={'active':False,'model':None,'progress':0.0,'detail':'','error':''}
